@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Play } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,7 +14,7 @@ import {
 import { runRules, SEVERITY_ORDER, type Severity, type Verification } from "@/lib/rules";
 import { Empty, FindingStatusBadge, Loading, Pill, SeverityBadge, VerificationBadge } from "@/components/app/Status";
 import { Card, Field, fmtDateTime, Pager, usePaged } from "./common";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database } from "@/integrations/api/types";
 
 type FStatus = Database["public"]["Enums"]["finding_status"];
 
@@ -58,7 +58,7 @@ export function FindingsPanel({ c }: { c: AuditCase }) {
         evidence,
       });
       if (proposed.length) {
-        const { error } = await supabase
+        const { error } = await api
           .from("findings")
           .upsert(proposed.map((p) => ({ ...p, org_id: c.org_id, case_id: c.id })), { onConflict: "case_id,fingerprint", ignoreDuplicates: true });
         if (error) throw error;
@@ -122,7 +122,7 @@ function FindingDetail({ c, f }: { c: AuditCase; f: Finding }) {
   const comments = useQuery({
     queryKey: ["finding_comments", f.id],
     queryFn: async () => {
-      const { data, error } = await supabase.from("finding_comments").select("*").eq("finding_id", f.id).order("created_at");
+      const { data, error } = await api.from("finding_comments").select("*").eq("finding_id", f.id).order("created_at");
       if (error) throw error;
       return data;
     },
@@ -134,10 +134,10 @@ function FindingDetail({ c, f }: { c: AuditCase; f: Finding }) {
   const reviewer = canReview(c.org_id);
 
   async function decide(status: FStatus, label: string) {
-    const { error } = await supabase.from("findings").update({ status }).eq("id", f.id);
+    const { error } = await api.from("findings").update({ status }).eq("id", f.id);
     if (error) { toast.error(error.message); return; }
-    await supabase.from("reviews").insert({ org_id: c.org_id, case_id: c.id, finding_id: f.id, decision: status, comment: comment.trim() || null });
-    if (comment.trim()) await supabase.from("finding_comments").insert({ org_id: c.org_id, finding_id: f.id, body: comment.trim() });
+    await api.from("reviews").insert({ org_id: c.org_id, case_id: c.id, finding_id: f.id, decision: status, comment: comment.trim() || null });
+    if (comment.trim()) await api.from("finding_comments").insert({ org_id: c.org_id, finding_id: f.id, body: comment.trim() });
     await logEvent({ org_id: c.org_id, case_id: c.id, event_type: "finding.decided", summary: `${label}: ${f.title}`, metadata: { finding_id: f.id, status } });
     setComment("");
     inv("findings", "reviews", "finding_comments", "audit_events");
@@ -145,20 +145,20 @@ function FindingDetail({ c, f }: { c: AuditCase; f: Finding }) {
   }
   async function addComment() {
     if (!comment.trim()) return;
-    const { error } = await supabase.from("finding_comments").insert({ org_id: c.org_id, finding_id: f.id, body: comment.trim().slice(0, 4000) });
+    const { error } = await api.from("finding_comments").insert({ org_id: c.org_id, finding_id: f.id, body: comment.trim().slice(0, 4000) });
     if (error) { toast.error(error.message); return; }
     setComment("");
     inv("finding_comments");
   }
   async function assign() {
-    const { error } = await supabase.from("findings").update({ proposed_owner: owner.trim() || null, due_date: due || null }).eq("id", f.id);
+    const { error } = await api.from("findings").update({ proposed_owner: owner.trim() || null, due_date: due || null }).eq("id", f.id);
     if (error) { toast.error(error.message); return; }
     await logEvent({ org_id: c.org_id, case_id: c.id, event_type: "finding.assigned", summary: `Owner set on "${f.title}": ${owner || "none"}` });
     inv("findings", "audit_events");
     toast.success("Owner saved");
   }
   async function track() {
-    const { error } = await supabase.from("remediation_items").insert({ org_id: c.org_id, case_id: c.id, finding_id: f.id, owner: f.proposed_owner, corrective_action: f.recommendation, target_date: f.due_date });
+    const { error } = await api.from("remediation_items").insert({ org_id: c.org_id, case_id: c.id, finding_id: f.id, owner: f.proposed_owner, corrective_action: f.recommendation, target_date: f.due_date });
     if (error) { toast.error(error.message); return; }
     await logEvent({ org_id: c.org_id, case_id: c.id, event_type: "remediation.created", summary: `Remediation tracking opened for "${f.title}"` });
     inv("remediation_items", "audit_events");

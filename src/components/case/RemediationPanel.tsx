@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { errMsg, logEvent, useFindings, useInvalidate, useRemediation, useRoles, type AuditCase, type Remediation } from "@/lib/db";
 import { Empty, Loading, Pill } from "@/components/app/Status";
 import { Card, Field, fmtDate } from "./common";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database } from "@/integrations/api/types";
 
 type RS = Database["public"]["Enums"]["remediation_status"];
 const LABEL: Record<RS, string> = { open: "Open", customer_working: "Customer working", evidence_submitted: "Evidence submitted", recheck_required: "Recheck required", verified_closed: "Verified closed" };
@@ -54,7 +54,7 @@ function RemDialog({ c, r, onClose, reviewer }: { c: AuditCase; r: Remediation; 
   const [s, setS] = useState({ owner: r.owner ?? "", corrective_action: r.corrective_action ?? "", target_date: r.target_date ?? "", customer_status: r.customer_status ?? "", status: r.status, recheck_evidence: r.recheck_evidence ?? "", reviewer_decision: r.reviewer_decision ?? "", recheck_date: r.recheck_date ?? "" });
   async function save() {
     try {
-      const { error } = await supabase.from("remediation_items").update({ ...s, target_date: s.target_date || null, recheck_date: s.recheck_date || null, owner: s.owner || null }).eq("id", r.id);
+      const { error } = await api.from("remediation_items").update({ ...s, target_date: s.target_date || null, recheck_date: s.recheck_date || null, owner: s.owner || null }).eq("id", r.id);
       if (error) throw error;
       await logEvent({ org_id: c.org_id, case_id: c.id, event_type: "remediation.updated", summary: `Remediation status: ${LABEL[s.status]}` });
       await inv("remediation_items", "audit_events");

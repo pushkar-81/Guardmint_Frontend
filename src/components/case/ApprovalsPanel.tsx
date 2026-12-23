@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { errMsg, logEvent, useAccess, useApprovals, useEvidence, useInvalidate, useRoles, type ApprovalControl, type AuditCase } from "@/lib/db";
 import { Empty, Loading, VerificationBadge } from "@/components/app/Status";
 import { Card, Field } from "./common";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database } from "@/integrations/api/types";
 
 type Ver = Database["public"]["Enums"]["verification_status"];
 const QS = [
@@ -81,7 +81,7 @@ function ApprovalDialog({ c, a, onClose }: { c: AuditCase; a: Partial<ApprovalCo
       action: rec?.action ?? a.action ?? "action",
     };
     try {
-      const res = a.id ? await supabase.from("approval_controls").update(row).eq("id", a.id) : await supabase.from("approval_controls").insert({ ...row, org_id: c.org_id, case_id: c.id });
+      const res = a.id ? await api.from("approval_controls").update(row).eq("id", a.id) : await api.from("approval_controls").insert({ ...row, org_id: c.org_id, case_id: c.id });
       if (res.error) throw res.error;
       await logEvent({ org_id: c.org_id, case_id: c.id, event_type: "approval.assessed", summary: `Approval check for "${row.action}" set to ${s.result}` });
       await inv("approval_controls", "audit_events");

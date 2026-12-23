@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,7 +30,7 @@ function Forgot() {
     const email = z.string().trim().email().safeParse(new FormData(e.currentTarget).get("email"));
     if (!email.success) { toast.error("Enter a valid email"); return; }
     setBusy(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(email.data, { redirectTo: `${window.location.origin}/reset-password` });
+    const { error } = await api.auth.resetPasswordForEmail(email.data, { redirectTo: `${window.location.origin}/reset-password` });
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     setSent(true);

@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Check, Plus, Trash2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -68,25 +68,25 @@ function Wizard() {
     for (let i = 0; i < 5; i++) { const e = validate(i); if (e) { setStep(i); { toast.error(e); return; } } }
     setBusy(true);
     try {
-      const { data: u } = await supabase.auth.getUser();
+      const { data: u } = await api.auth.getUser();
       let orgId = org.existing;
       if (org.existing === "new") {
         const newId = crypto.randomUUID();
-        const { error } = await supabase.from("organizations").insert({ id: newId, name: org.name.trim(), industry: org.industry || null, primary_contact: org.contact || null, created_by: u.user!.id });
+        const { error } = await api.from("organizations").insert({ id: newId, name: org.name.trim(), industry: org.industry || null, primary_contact: org.contact || null, created_by: u.user!.id });
         if (error) throw error;
         orgId = newId;
       } else if (!canOperate(orgId)) throw new Error("You need the operator role in that organization");
       const envs = [scope.staging && "staging", scope.production && "production"].filter(Boolean) as string[];
-      const { data: c, error } = await supabase.from("audit_cases").insert({
+      const { data: c, error } = await api.from("audit_cases").insert({
         org_id: orgId, title: org.title.trim(), status: "scoped", audit_owner: org.owner || null, environments: envs, period_start: scope.start, period_end: scope.end,
         excluded_systems: scope.exSystems || null, excluded_operations: scope.exOps || null, approval_requirements: scope.approvals || null, retention_until: scope.retention || null,
         collection_method: method, scope_approved_at: new Date().toISOString(), scope_approved_by: u.user!.id, operator_id: u.user!.id, created_by: u.user!.id,
       }).select().single();
       if (error) throw error;
-      const a = await supabase.from("agents").insert(agents.map((x) => ({ org_id: orgId, case_id: c.id, name: x.name.trim(), purpose: x.purpose || null, owner: x.owner || null, environment: x.environment, identity: x.identity || null })));
+      const a = await api.from("agents").insert(agents.map((x) => ({ org_id: orgId, case_id: c.id, name: x.name.trim(), purpose: x.purpose || null, owner: x.owner || null, environment: x.environment, identity: x.identity || null })));
       if (a.error) throw a.error;
       const sys = [...systems.map((k) => CONNECTORS.find((x) => x.key === k)!).map((x) => ({ connector_key: x.key, name: x.name, category: x.category })), ...customSystems.map((n) => ({ connector_key: null, name: n, category: "Custom" }))];
-      const s = await supabase.from("systems").insert(sys.map((x) => ({ ...x, org_id: orgId, case_id: c.id, resources_included: resources || null })));
+      const s = await api.from("systems").insert(sys.map((x) => ({ ...x, org_id: orgId, case_id: c.id, resources_included: resources || null })));
       if (s.error) throw s.error;
       await logEvent({ org_id: orgId, case_id: c.id, event_type: "case.created", summary: `Audit case created: ${c.title}` });
       await logEvent({ org_id: orgId, case_id: c.id, event_type: "scope.approved", summary: `Scope approved: ${agents.length} agent(s), ${sys.length} system(s), ${envs.join(" + ")}` });

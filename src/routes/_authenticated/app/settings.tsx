@@ -2,7 +2,7 @@ import { workspaceHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -164,7 +164,7 @@ function OrgProfile({ org }: { org: Org }) {
       toast.error("Name is required");
       return;
     }
-    const { error } = await supabase
+    const { error } = await api
       .from("organizations")
       .update({
         name: s.name.trim(),
@@ -237,7 +237,7 @@ function Team({ org }: { org: Org }) {
       toast.error("Choose a team member");
       return;
     }
-    const { error } = await supabase
+    const { error } = await api
       .from("organization_members")
       .insert({ org_id: org.id, user_id: addUser, role: addRole as "reviewer" });
     if (error) {
@@ -256,7 +256,7 @@ function Team({ org }: { org: Org }) {
     toast.success(`Role ${addRole} granted`);
   }
   async function remove(id: string) {
-    const { error } = await supabase.from("organization_members").delete().eq("id", id);
+    const { error } = await api.from("organization_members").delete().eq("id", id);
     if (error) {
       toast.error(error.message);
       return;

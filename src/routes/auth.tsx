@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/api/client";
 import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,8 +38,8 @@ function AuthPage() {
 
   // Coming back from Google/Lovable (or already signed in): go straight to the workspace.
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => { if (data.user) navigate({ to: "/app" }); });
-    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+    api.auth.getUser().then(({ data }) => { if (data.user) navigate({ to: "/app" }); });
+    const { data: sub } = api.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_IN" && session) navigate({ to: "/app" });
     });
     return () => sub.subscription.unsubscribe();
@@ -60,7 +60,7 @@ function AuthPage() {
     setBusy(true);
     try {
       if (mode === "signup") {
-        const { data, error } = await supabase.auth.signUp({
+        const { data, error } = await api.auth.signUp({
           email: parsed.data.email,
           password: parsed.data.password,
           options: { emailRedirectTo: window.location.origin + "/app", data: { full_name: parsed.data.name ?? "" } },
@@ -75,7 +75,7 @@ function AuthPage() {
         if (!data.session) setSent(true);
         else navigate({ to: "/app" });
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email: parsed.data.email, password: parsed.data.password });
+        const { error } = await api.auth.signInWithPassword({ email: parsed.data.email, password: parsed.data.password });
         if (error) {
           const msg = error.message.toLowerCase();
           if (msg.includes("invalid login")) throw new Error("Wrong email or password. If you signed up with Google or Lovable, use that button, or set a password with “Forgot password?”.");

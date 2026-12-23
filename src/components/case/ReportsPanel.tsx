@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { FileDown, FilePlus2, Lock, Table2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/api/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -12,7 +12,7 @@ import {
 import { buildSnapshot, decisionLabel, exportAccessRegister, exportPdf, type Snapshot } from "@/lib/report";
 import { Empty, Loading, Pill } from "@/components/app/Status";
 import { Card, Field, fmtDateTime } from "./common";
-import type { Json } from "@/integrations/supabase/types";
+import type { Json } from "@/integrations/api/types";
 
 export function ReportsPanel({ c }: { c: AuditCase }) {
   const q = useReports(c.id);
@@ -34,7 +34,7 @@ export function ReportsPanel({ c }: { c: AuditCase }) {
       findings: res[4].data ?? [], evidence: res[5].data ?? [], remediation: res[6].data ?? [],
     });
     const next = Math.max(0, ...revisions.map((r) => r.revision)) + 1;
-    const { error } = await supabase.from("report_revisions").insert({ org_id: c.org_id, case_id: c.id, revision: next, snapshot: snapshot as unknown as NonNullable<Json>, created_by: (await supabase.auth.getUser()).data.user?.id ?? null });
+    const { error } = await api.from("report_revisions").insert({ org_id: c.org_id, case_id: c.id, revision: next, snapshot: snapshot as unknown as NonNullable<Json>, created_by: (await api.auth.getUser()).data.user?.id ?? null });
     if (error) { toast.error(error.message); return; }
     await logEvent({ org_id: c.org_id, case_id: c.id, event_type: "report.revision_created", summary: `Report revision ${next} drafted` });
     inv("report_revisions", "audit_events");
@@ -72,7 +72,7 @@ function RevisionRow({ c, r }: { c: AuditCase; r: ReportRevision }) {
     try {
       // The column is added by migration 0007; the generated types don't know it yet.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { error } = await (supabase.from("report_revisions") as any).update({ second_reviewed_by: userId }).eq("id", r.id);
+      const { error } = await (api.from("report_revisions") as any).update({ second_reviewed_by: userId }).eq("id", r.id);
       if (error) throw error;
       await logEvent({ org_id: c.org_id, case_id: c.id, event_type: "report.second_review", summary: `Second review recorded for revision ${r.revision}` });
       inv("report_revisions", "audit_events");
@@ -89,12 +89,12 @@ function RevisionRow({ c, r }: { c: AuditCase; r: ReportRevision }) {
     if (needsSecond && !secondReviewerId) { toast.error("High-risk findings need a second reviewer to record their review first"); return; }
     if (needsSecond && secondReviewerId === userId) { toast.error("The second reviewer must be a different person from the approver"); return; }
     try {
-      const { error } = await supabase.from("report_revisions").update({ status: "approved", leadership_decision: decision, decision_rationale: rationale.trim() || null }).eq("id", r.id);
+      const { error } = await api.from("report_revisions").update({ status: "approved", leadership_decision: decision, decision_rationale: rationale.trim() || null }).eq("id", r.id);
       if (error) throw error;
       for (const old of revisions.filter((x) => x.status === "approved" && x.id !== r.id)) {
-        await supabase.from("report_revisions").update({ status: "superseded" }).eq("id", old.id);
+        await api.from("report_revisions").update({ status: "superseded" }).eq("id", old.id);
       }
-      await supabase.from("reviews").insert({ org_id: c.org_id, case_id: c.id, report_revision_id: r.id, decision: `approved:${decision}`, comment: rationale.trim() || null });
+      await api.from("reviews").insert({ org_id: c.org_id, case_id: c.id, report_revision_id: r.id, decision: `approved:${decision}`, comment: rationale.trim() || null });
       // The case moves to "approved" in the database when the revision is approved.
       await logEvent({ org_id: c.org_id, case_id: c.id, event_type: "report.signed_off", summary: `Reviewer signed off revision ${r.revision}: ${decisionLabel(decision)}` });
       inv("report_revisions", "reviews", "case", "cases", "audit_events");
