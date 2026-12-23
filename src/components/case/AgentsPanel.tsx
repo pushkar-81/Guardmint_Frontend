@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,7 +19,7 @@ export function AgentsPanel({ c }: { c: AuditCase }) {
   const can = canOperate(c.org_id);
 
   async function remove(a: Agent) {
-    const { error } = await supabase.from("agents").delete().eq("id", a.id);
+    const { error } = await api.from("agents").delete().eq("id", a.id);
     if (error) { toast.error(error.message); return; }
     await logEvent({ org_id: c.org_id, case_id: c.id, event_type: "agent.removed", summary: `Agent removed: ${a.name}` });
     inv("agents", "audit_events");
@@ -84,10 +84,10 @@ function AgentDialog({ c, agent, onClose }: { c: AuditCase; agent: Partial<Agent
     setBusy(true);
     try {
       if (agent.id) {
-        const { error } = await supabase.from("agents").update(row).eq("id", agent.id);
+        const { error } = await api.from("agents").update(row).eq("id", agent.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("agents").insert({ ...row, org_id: c.org_id, case_id: c.id });
+        const { error } = await api.from("agents").insert({ ...row, org_id: c.org_id, case_id: c.id });
         if (error) throw error;
         await logEvent({ org_id: c.org_id, case_id: c.id, event_type: "agent.added", summary: `Agent added: ${row.name}` });
       }

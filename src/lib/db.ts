@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import type { Database, Json } from "@/integrations/supabase/types";
+import { api } from "@/integrations/api/client";
+import type { Database, Json } from "@/integrations/api/types";
 
 type T = Database["public"]["Tables"];
 export type Org = T["organizations"]["Row"];
@@ -34,7 +34,7 @@ export function useSession() {
   return useQuery({
     queryKey: ["session-user"],
     queryFn: async () => {
-      const { data } = await supabase.auth.getUser();
+      const { data } = await api.auth.getUser();
       return data.user;
     },
     staleTime: 60_000,
@@ -46,7 +46,7 @@ export function useMemberships() {
   return useQuery({
     queryKey: ["memberships", user?.id],
     enabled: !!user,
-    queryFn: async () => check(await supabase.from("organization_members").select("*").eq("user_id", user!.id)),
+    queryFn: async () => check(await api.from("organization_members").select("*").eq("user_id", user!.id)),
   });
 }
 
@@ -67,14 +67,14 @@ export function useRoles() {
 export const useOrgs = () =>
   useQuery({
     queryKey: ["orgs"],
-    queryFn: async () => check(await supabase.from("organizations").select("*").order("is_demo", { ascending: false }).order("name")),
+    queryFn: async () => check(await api.from("organizations").select("*").order("is_demo", { ascending: false }).order("name")),
   });
 
 export const useCases = () =>
   useQuery({
     queryKey: ["cases"],
     queryFn: async () =>
-      check(await supabase.from("audit_cases").select("*").order("is_demo", { ascending: false }).order("created_at", { ascending: false })),
+      check(await api.from("audit_cases").select("*").order("is_demo", { ascending: false }).order("created_at", { ascending: false })),
   });
 
 export const useCase = (id: string | undefined) =>
@@ -82,7 +82,7 @@ export const useCase = (id: string | undefined) =>
     queryKey: ["case", id],
     enabled: !!id,
     queryFn: async (): Promise<AuditCase | null> => {
-      const { data, error } = await supabase.from("audit_cases").select("*").eq("id", id!).maybeSingle();
+      const { data, error } = await api.from("audit_cases").select("*").eq("id", id!).maybeSingle();
       if (error) throw new Error(error.message);
       return data;
     },
@@ -95,7 +95,7 @@ function caseScoped<K extends "agents" | "systems" | "evidence" | "access_record
       queryFn: async () => {
         // Generic over several tables; the client's per-table types don't compose here.
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const sb = supabase as unknown as { from: (t: string) => any };
+        const sb = api as unknown as { from: (t: string) => any };
         let q = sb.from(table).select("*").order("created_at", { ascending: false });
         if (caseId) q = q.eq("case_id", caseId);
         return check(await q) as T[K]["Row"][];
@@ -116,26 +116,26 @@ export const useReviews = caseScoped("reviews");
 export const useRules = () =>
   useQuery({
     queryKey: ["rules"],
-    queryFn: async () => check(await supabase.from("audit_rules").select("*").order("code")),
+    queryFn: async () => check(await api.from("audit_rules").select("*").order("code")),
   });
 
 export const useConnections = () =>
   useQuery({
     queryKey: ["connections"],
-    queryFn: async () => check(await supabase.from("connections").select("*")),
+    queryFn: async () => check(await api.from("connections").select("*")),
   });
 
 export const useProfiles = () =>
   useQuery({
     queryKey: ["profiles"],
-    queryFn: async () => check(await supabase.from("profiles").select("*")),
+    queryFn: async () => check(await api.from("profiles").select("*")),
   });
 
 export const useMembers = (orgId: string | undefined) =>
   useQuery({
     queryKey: ["members", orgId],
     enabled: !!orgId,
-    queryFn: async () => check(await supabase.from("organization_members").select("*").eq("org_id", orgId!)),
+    queryFn: async () => check(await api.from("organization_members").select("*").eq("org_id", orgId!)),
   });
 
 export async function logEvent(e: {
@@ -145,8 +145,8 @@ export async function logEvent(e: {
   summary: string;
   metadata?: Json;
 }) {
-  const { data } = await supabase.auth.getUser();
-  const { error } = await supabase.from("audit_events").insert({
+  const { data } = await api.auth.getUser();
+  const { error } = await api.from("audit_events").insert({
     org_id: e.org_id,
     case_id: e.case_id ?? null,
     event_type: e.event_type,

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { CheckCircle2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/api/client";
 import { SiteHeader, SiteFooter } from "@/components/landing/SiteChrome";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,7 +41,7 @@ function RequestAudit() {
     const parsed = schema.safeParse(Object.fromEntries(new FormData(e.currentTarget)));
     if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "Check the form"); return; }
     setBusy(true);
-    const { error } = await supabase.from("audit_requests").insert({ name: parsed.data.name, email: parsed.data.email, company: parsed.data.company, role: parsed.data.role || null, agent_count: parsed.data.agent_count || null, message: parsed.data.message || null });
+    const { error } = await api.from("audit_requests").insert({ name: parsed.data.name, email: parsed.data.email, company: parsed.data.company, role: parsed.data.role || null, agent_count: parsed.data.agent_count || null, message: parsed.data.message || null });
     setBusy(false);
     if (error) { toast.error("Couldn't send your request. Please try again."); return; }
     setDone(true);

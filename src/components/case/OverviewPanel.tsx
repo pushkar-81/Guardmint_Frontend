@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { errMsg, logEvent, useAgents, useFindings, useInvalidate, useMembers, useProfiles, useRoles, useSystems, useEvidence, type AuditCase } from "@/lib/db";
 import { CaseStatusBadge } from "@/components/app/Status";
 import { Card, Field, fmtDate, fmtDateTime, list } from "./common";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database } from "@/integrations/api/types";
 
 type CS = Database["public"]["Enums"]["case_status"];
 const FLOW: CS[] = ["draft", "scoped", "collecting", "reviewing", "approved", "delivered", "closed"];
@@ -35,7 +35,7 @@ export function OverviewPanel({ c }: { c: AuditCase }) {
     if (!s.title.trim()) { toast.error("Title is required"); return; }
     if (s.period_start && s.period_end && s.period_end < s.period_start) { toast.error("Collection period ends before it starts"); return; }
     if (s.operator_id && s.operator_id === s.reviewer_id) { toast.error("Operator and reviewer must be different people"); return; }
-    const { error } = await supabase.from("audit_cases").update({
+    const { error } = await api.from("audit_cases").update({
       title: s.title.trim(), audit_owner: s.audit_owner || null, environments: list(s.environments).map((x) => x.toLowerCase()), period_start: s.period_start || null, period_end: s.period_end || null,
       excluded_systems: s.excluded_systems || null, excluded_operations: s.excluded_operations || null, approval_requirements: s.approval_requirements || null, retention_until: s.retention_until || null,
       operator_id: s.operator_id || null, reviewer_id: s.reviewer_id || null, updated_at: new Date().toISOString(),
@@ -51,7 +51,7 @@ export function OverviewPanel({ c }: { c: AuditCase }) {
       if (to === "reviewing" && evidence.length === 0) throw new Error("Collect evidence before sending to review");
       const patch: Database["public"]["Tables"]["audit_cases"]["Update"] = { status: to, updated_at: new Date().toISOString() };
       if (to === "scoped") { patch.scope_approved_at = new Date().toISOString(); patch.scope_approved_by = userId; }
-      const { error } = await supabase.from("audit_cases").update(patch).eq("id", c.id);
+      const { error } = await api.from("audit_cases").update(patch).eq("id", c.id);
       if (error) throw error;
       await logEvent({ org_id: c.org_id, case_id: c.id, event_type: to === "scoped" ? "scope.approved" : "case.status", summary: label });
       inv("case", "cases", "audit_events");

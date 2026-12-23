@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -23,7 +23,7 @@ export function SystemsPanel({ c }: { c: AuditCase }) {
     const conn = connectorByKey(key);
     const name = conn?.name ?? custom.trim();
     if (!name) { toast.error("Choose a system or enter a custom name"); return; }
-    const { error } = await supabase.from("systems").insert({
+    const { error } = await api.from("systems").insert({
       org_id: c.org_id, case_id: c.id, connector_key: conn?.key ?? null, name, category: conn?.category ?? "Custom", resources_included: resources.trim() || null,
     });
     if (error) { toast.error(error.message); return; }
@@ -32,7 +32,7 @@ export function SystemsPanel({ c }: { c: AuditCase }) {
     inv("systems", "audit_events");
   }
   async function remove(id: string, name: string) {
-    const { error } = await supabase.from("systems").delete().eq("id", id);
+    const { error } = await api.from("systems").delete().eq("id", id);
     if (error) { toast.error(error.message); return; }
     await logEvent({ org_id: c.org_id, case_id: c.id, event_type: "system.removed", summary: `System removed: ${name}` });
     inv("systems", "audit_events");

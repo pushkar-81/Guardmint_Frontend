@@ -2,7 +2,7 @@ import { workspaceHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useInvalidate, useMemberships, useOrgs, useProfiles, useSession } from "@/lib/db";
@@ -28,14 +28,14 @@ function ProfileForm({ id, email, name, title }: { id: string; email: string; na
   const mem = useMemberships().data ?? [];
   const orgs = useOrgs().data ?? [];
   async function save() {
-    const { error } = await supabase.from("profiles").update({ full_name: s.name.trim().slice(0, 100) || null, title: s.title.trim().slice(0, 100) || null }).eq("id", id);
+    const { error } = await api.from("profiles").update({ full_name: s.name.trim().slice(0, 100) || null, title: s.title.trim().slice(0, 100) || null }).eq("id", id);
     if (error) { toast.error(error.message); return; }
     inv("profiles");
     toast.success("Profile saved");
   }
   async function changePw() {
     if (pw.next.length < 8) { toast.error("Use at least 8 characters"); return; }
-    const { error } = await supabase.auth.updateUser({ password: pw.next, current_password: pw.current } as { password: string });
+    const { error } = await api.auth.updateUser({ password: pw.next, current_password: pw.current } as { password: string });
     if (error) { toast.error(error.message); return; }
     setPw({ current: "", next: "" });
     toast.success("Password changed");

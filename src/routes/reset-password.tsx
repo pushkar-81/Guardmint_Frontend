@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,8 +26,8 @@ function Reset() {
   const navigate = useNavigate();
   const [ready, setReady] = useState<boolean | null>(null);
   useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => { if (session) setReady(true); });
-    const t = setTimeout(() => supabase.auth.getSession().then(({ data }) => setReady(!!data.session)), 1500);
+    const { data: sub } = api.auth.onAuthStateChange((_event, session) => { if (session) setReady(true); });
+    const t = setTimeout(() => api.auth.getSession().then(({ data }) => setReady(!!data.session)), 1500);
     return () => { sub.subscription.unsubscribe(); clearTimeout(t); };
   }, []);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -37,7 +37,7 @@ function Reset() {
     if (p.length < 8) { toast.error("Use at least 8 characters"); return; }
     if (p !== String(fd.get("confirm") ?? "")) { toast.error("Passwords don't match"); return; }
     setBusy(true);
-    const { error } = await supabase.auth.updateUser({ password: p });
+    const { error } = await api.auth.updateUser({ password: p });
     setBusy(false);
     if (error) {
       const m = error.message;

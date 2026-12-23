@@ -18,8 +18,11 @@ Prefer working locally? You need Node.js and npm — [install with nvm](https://
 git clone <this-repository-url>
 cd <repository-name>
 npm i
+cp .env.example .env
 npm run dev
 ```
+
+Start the GuardMint Node API first and set `VITE_API_URL` to that server (default `http://127.0.0.1:3001`).
 
 ## Built with
 

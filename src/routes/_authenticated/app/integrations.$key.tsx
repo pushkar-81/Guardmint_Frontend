@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ChevronLeft, CheckCircle2, ShieldCheck } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/api/client";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -51,14 +51,14 @@ function Detail() {
     }
     setBusy(true);
     try {
-      const up = await supabase.from("connections").upsert(
+      const up = await api.from("connections").upsert(
         {
           org_id: org,
           connector_key: c!.key,
           status: "collection_running",
           is_demo: true,
           scopes: c!.scopes,
-          authorized_by: (await supabase.auth.getUser()).data.user?.id ?? null,
+          authorized_by: (await api.auth.getUser()).data.user?.id ?? null,
         },
         { onConflict: "org_id,connector_key" },
       );
@@ -71,7 +71,7 @@ function Detail() {
       });
       // Simulated connection test (Demo): no external call is made.
       await new Promise((r) => setTimeout(r, 900));
-      const done = await supabase
+      const done = await api
         .from("connections")
         .update({ status: "connected", last_collected_at: new Date().toISOString() })
         .eq("org_id", org)
@@ -91,7 +91,7 @@ function Detail() {
     }
   }
   async function revoke() {
-    const { error } = await supabase
+    const { error } = await api
       .from("connections")
       .update({ status: "revoked" })
       .eq("org_id", org)

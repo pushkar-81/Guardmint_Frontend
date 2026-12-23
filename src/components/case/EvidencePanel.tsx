@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Download, Trash2, Upload, FileDown } from "lucide-react";
 import Papa from "papaparse";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -31,20 +31,20 @@ export function EvidencePanel({ c }: { c: AuditCase }) {
 
   async function download(e: Evidence) {
     if (!e.storage_path) { toast.info("Synthetic record — no file stored"); return; }
-    const { data, error } = await supabase.storage.from("evidence").createSignedUrl(e.storage_path, 10);
+    const { data, error } = await api.storage.from("evidence").createSignedUrl(e.storage_path, 10);
     if (error || !data) { toast.error("Couldn't open file"); return; }
     await logEvent({ org_id: c.org_id, case_id: c.id, event_type: "evidence.accessed", summary: `Evidence accessed: ${e.title}`, metadata: { evidence_id: e.id } });
     window.open(data.signedUrl, "_blank", "noopener");
   }
   async function setReview(id: string, status: string) {
-    const { error } = await supabase.from("evidence").update({ processing_status: status }).eq("id", id);
+    const { error } = await api.from("evidence").update({ processing_status: status }).eq("id", id);
     if (error) { toast.error(errMsg(error)); return; }
     await logEvent({ org_id: c.org_id, case_id: c.id, event_type: "evidence.reviewed", summary: `Evidence marked ${status}`, metadata: { evidence_id: id } });
     inv("evidence", "audit_events");
   }
   async function remove(e: Evidence) {
-    if (e.storage_path) await supabase.storage.from("evidence").remove([e.storage_path]);
-    const { error } = await supabase.from("evidence").delete().eq("id", e.id);
+    if (e.storage_path) await api.storage.from("evidence").remove([e.storage_path]);
+    const { error } = await api.from("evidence").delete().eq("id", e.id);
     if (error) { toast.error(error.message); return; }
     await logEvent({ org_id: c.org_id, case_id: c.id, event_type: "evidence.deleted", summary: `Evidence deleted: ${e.title}`, metadata: { evidence_id: e.id, file_hash: e.file_hash } });
     inv("evidence", "audit_events");
@@ -150,20 +150,20 @@ function UploadDialog({ c, onClose }: { c: AuditCase; onClose: () => void }) {
       const hash = await sha256Hex(buf);
       if (priorEvidence.some((e) => e.file_hash === hash)) throw new Error("This exact file was already imported for this case.");
       const path = `${c.org_id}/${c.id}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]/g, "_")}`;
-      const up = await supabase.storage.from("evidence").upload(path, file, { contentType: file.type || "application/octet-stream" });
+      const up = await api.storage.from("evidence").upload(path, file, { contentType: file.type || "application/octet-stream" });
       if (up.error) throw up.error;
       const kept = results.filter((r) => r.status !== "rejected");
       const review = results.some((r) => r.status === "review");
-      const { data: ev, error } = await supabase.from("evidence").insert({
+      const { data: ev, error } = await api.from("evidence").insert({
         org_id: c.org_id, case_id: c.id, title: meta.title.trim(), source_system: meta.source.trim(), collection_method: "manual", evidence_type: meta.type,
         window_start: meta.start || null, window_end: meta.end || null, file_name: file.name, file_hash: hash, storage_path: path,
         redaction_status: "not_required", processing_status: review ? "review_needed" : "accepted", record_count: structured ? kept.length : 1, authority: meta.authority,
-        uploaded_by: (await supabase.auth.getUser()).data.user?.id ?? null,
+        uploaded_by: (await api.auth.getUser()).data.user?.id ?? null,
       }).select().single();
       if (error) throw error;
       if (kept.length) {
         const byName = new Map(agents.map((a) => [a.name.toLowerCase(), a.id]));
-        const ins = await supabase.from("access_records").insert(kept.map((r) => ({
+        const ins = await api.from("access_records").insert(kept.map((r) => ({
           org_id: c.org_id, case_id: c.id, evidence_id: ev.id, agent_id: r.row?.agent ? byName.get(r.row.agent.toLowerCase()) ?? null : null,
           identity: r.row!.identity, system_name: r.row!.system_name, account_role: r.row!.account_role, resource: r.row!.resource, action: r.row!.action,
           environment: r.row!.environment, intended_purpose: r.row!.intended_purpose, configured_permission: r.row!.configured_permission,

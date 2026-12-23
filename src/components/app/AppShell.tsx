@@ -5,7 +5,7 @@ import {
   LayoutDashboard, FolderKanban, Bot, PlugZap, FileStack, Network, ShieldAlert, FileText, History, Settings, Bell, Search, LogOut, User, Menu, X, Presentation,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/integrations/api/client";
 import { Logo } from "@/components/brand/Logo";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -44,7 +44,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   async function signOut() {
     await qc.cancelQueries();
     qc.clear();
-    await supabase.auth.signOut();
+    await api.auth.signOut();
     navigate({ to: "/auth", replace: true });
   }
 
